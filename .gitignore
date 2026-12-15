@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# Generated outputs / logs
+outputs/
+*.log
+report.md
+
+# COMSOL model files: never commit real models.
+# The only exception is the small, fully synthetic test fixture.
+*.mph
+!tests/fixtures/*.mph
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

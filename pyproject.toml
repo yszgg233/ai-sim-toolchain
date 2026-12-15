@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-sim-toolchain"
+version = "0.1.0"
+description = "AI-assisted COMSOL Multiphysics toolkit: offline .mph archive inspection, evidence-first audit, and optional live MPh probes"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "yszgg233" }]
+keywords = ["comsol", "mph", "simulation", "audit", "ai-agent", "finite-element"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# Live probing requires COMSOL Multiphysics (proprietary license) plus MPh.
+# The offline core (inspect/search/audit) never needs either.
+mph = ["MPh>=1.4"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+mph-agent = "mph_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mph_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
