@@ -25,6 +25,7 @@ fallback), and domain/variable/time arguments come from the caller
 from __future__ import annotations
 
 import importlib
+import re
 from typing import Any, Sequence
 
 __all__ = [
@@ -114,6 +115,23 @@ def _scalar(value):
     while isinstance(v, list) and len(v) == 1:
         v = v[0]
     return v
+
+
+def _sanitize_tag(tag: str, max_len: int = 64) -> str:
+    """Sanitize a COMSOL feature tag into a safe identifier.
+
+    Temporary probe features must use a valid tag; anything else (spaces,
+    parentheses, non-ASCII characters, leading digits) makes COMSOL fail
+    with an opaque error.  Every character outside ``[0-9A-Za-z_]`` is
+    replaced by ``_``, a leading digit is prefixed, and the result is
+    capped at ``max_len`` characters.  The *original* name is still
+    reported in the result entries (``variable`` field), so nothing is
+    lost in the output.
+    """
+    tag = re.sub(r"[^0-9A-Za-z_]", "_", tag)
+    if tag and tag[0].isdigit():
+        tag = "f_" + tag
+    return tag[:max_len]
 
 
 def _tag_list(group) -> list[str]:
@@ -371,41 +389,52 @@ def probe_model(
         # --- numeric evaluations (volumes / variable integrals) --------------
         evals: list[dict[str, Any]] = []
         if variables and chosen_dataset:
-            num = java.result().numerical()
-            sel_domains = [int(d) for d in domains] if domains else None
-            for var in variables:
-                for t in ([float(x) for x in times] if times else [None]):
-                    for op in ("IntVolume", "MinVolume", "MaxVolume"):
-                        tag = f"agentprobe_{op}_{var}_{t}".replace(".", "p").replace("-", "m")
-                        setup = _safe(
-                            lambda tg=tag, o=op, v=var, tt=t: _create_eval_feature(
-                                num, tg, o, v, chosen_dataset, chosen_geom,
-                                sel_domains, tt, use_geom_dim
+            # Per-item failures are recorded as {"error": ...} (module
+            # contract) instead of aborting the whole probe.
+            num = _safe(lambda: java.result().numerical())
+            if isinstance(num, dict):
+                out["evaluations"] = {"error": num.get("error")}
+            else:
+                sel_domains = [int(d) for d in domains] if domains else None
+                for var in variables:
+                    for t in ([float(x) for x in times] if times else [None]):
+                        for op in ("IntVolume", "MinVolume", "MaxVolume"):
+                            # Sanitized tag for COMSOL; the original variable
+                            # name is kept in the result entries below.
+                            tag = _sanitize_tag(f"agentprobe_{op}_{var}_{t}")
+                            setup = _safe(
+                                lambda tg=tag, o=op, v=var, tt=t: _create_eval_feature(
+                                    num, tg, o, v, chosen_dataset, chosen_geom,
+                                    sel_domains, tt, use_geom_dim
+                                )
                             )
-                        )
-                        if isinstance(setup, dict):
-                            evals.append({"error": setup["error"], "feature": tag})
-                            continue
-                        # COMSOL 6.x: IntVolume/Min/Max support getReal();
-                        # getData() is only supported by Eval/Interp/Global
-                        # features, so try getReal() first.
-                        value = _safe(lambda f=setup: _java_to_py(f.getReal()))
-                        if isinstance(value, dict):
-                            value = _safe(lambda f=setup: _java_to_py(f.getData()))
-                        if isinstance(value, dict):
-                            evals.append({"error": value["error"], "feature": tag})
-                        else:
-                            evals.append(
-                                {
-                                    "feature": tag,
-                                    "op": op,
-                                    "variable": var,
-                                    "t": t,
-                                    "value": _scalar(value),
-                                }
-                            )
-                        _safe(lambda tg=tag: num.remove(tg))  # clean up temp feature
-            out["evaluations"] = evals
+                            if isinstance(setup, dict):
+                                evals.append(
+                                    {"error": setup["error"], "feature": tag, "variable": var}
+                                )
+                                continue
+                            # COMSOL 6.x: IntVolume/Min/Max support getReal();
+                            # getData() is only supported by Eval/Interp/Global
+                            # features, so try getReal() first.
+                            value = _safe(lambda f=setup: _java_to_py(f.getReal()))
+                            if isinstance(value, dict):
+                                value = _safe(lambda f=setup: _java_to_py(f.getData()))
+                            if isinstance(value, dict):
+                                evals.append(
+                                    {"error": value["error"], "feature": tag, "variable": var}
+                                )
+                            else:
+                                evals.append(
+                                    {
+                                        "feature": tag,
+                                        "op": op,
+                                        "variable": var,
+                                        "t": t,
+                                        "value": _scalar(value),
+                                    }
+                                )
+                            _safe(lambda tg=tag: num.remove(tg))  # clean up temp feature
+                out["evaluations"] = evals
         elif variables:
             out["evaluations"] = {"error": "no dataset discovered; cannot evaluate"}
         else:

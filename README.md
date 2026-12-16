@@ -143,6 +143,15 @@ mph_agent/
 COMSOL Multiphysics 是 COMSOL 公司的注册商标/专有软件，本项目与其无隶属
 关系；使用在线探针功能需你自有合规许可。
 
+相关但独立的项目：[comsol-dual-machine-kit](https://github.com/yszgg233/comsol-dual-machine-kit)（同一作者）
+负责双机 COMSOL 任务调度，本仓库则专注于模型内容的检查与审计。
+
+## 反馈与贡献（Contributing）
+
+- Bug 反馈 / 功能建议：[GitHub Issues](https://github.com/yszgg233/ai-sim-toolchain/issues)
+- 附上模型相关信息前请**先脱敏**（仓库政策：不包含任何真实模型数据）。
+- 提交 PR 前请先在本地运行 `python -m pytest -q`，确认全部测试通过。
+
 ## 许可
 
 [MIT](LICENSE) — Copyright (c) 2026 yszgg233
@@ -173,6 +182,12 @@ who verify before concluding.
   `docs/validation_checklist.md` (generic validation checklist),
   `prompts/model_audit_prompt.md` (reusable audit prompt), `examples/`.
 - **Provenance:** adapted and anonymized from the author's private COMSOL
-  analysis/probe scripts; contains no unpublished research data.
+  analysis/probe scripts; contains no unpublished research data. Related but
+  distinct: [comsol-dual-machine-kit](https://github.com/yszgg233/comsol-dual-machine-kit)
+  (same author) handles two-machine COMSOL job dispatch, while this repo
+  focuses on model content inspection and audit.
+- **Contributing:** open an [Issue](https://github.com/yszgg233/ai-sim-toolchain/issues)
+  (desensitize any model info first — no real data in this repo); run
+  `python -m pytest -q` before submitting a PR.
 - **License:** MIT. COMSOL is proprietary software; live probing requires
   your own valid license.

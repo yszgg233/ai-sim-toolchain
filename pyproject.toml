@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,13 +8,12 @@ version = "0.1.0"
 description = "AI-assisted COMSOL Multiphysics toolkit: offline .mph archive inspection, evidence-first audit, and optional live MPh probes"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "yszgg233" }]
 keywords = ["comsol", "mph", "simulation", "audit", "ai-agent", "finite-element"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -24,6 +23,11 @@ classifiers = [
   "Topic :: Scientific/Engineering",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/yszgg233/ai-sim-toolchain"
+Repository = "https://github.com/yszgg233/ai-sim-toolchain"
+Issues = "https://github.com/yszgg233/ai-sim-toolchain/issues"
 
 [project.optional-dependencies]
 # Live probing requires COMSOL Multiphysics (proprietary license) plus MPh.

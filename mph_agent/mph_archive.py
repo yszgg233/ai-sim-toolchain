@@ -582,7 +582,6 @@ def search_model(
     mention built-in variables for features that are not configured —
     see module docstring).  Binary members are sniffed and skipped.
     """
-    archive = MphArchive(path, include_savepoints=include_savepoints)
     try:
         rx = re.compile(pattern, re.IGNORECASE if ignorecase else 0)
     except re.error as exc:
@@ -590,44 +589,45 @@ def search_model(
     hits: list[dict[str, Any]] = []
     truncated = False
     scanned: list[str] = []
-    for entry in archive.member_entries():
-        if entry.endswith("/"):
-            continue
-        try:
-            with archive._zf.open(entry) as fh:
-                head = fh.read(4096)
-                if b"\x00" in head:
-                    continue  # binary member
-                fh.seek(0)
-                text = io.TextIOWrapper(fh, encoding="utf-8", errors="replace")
-                scanned.append(entry)
-                for lineno, line in enumerate(text, 1):
-                    for m in rx.finditer(line):
-                        hits.append(
-                            {
-                                "entry": entry,
-                                "line": lineno,
-                                "match": m.group(0),
-                                "text": line.strip()[:context_chars],
-                            }
-                        )
-                        # only truncate when there is genuinely one more
-                        # match than --max-hits allows (collect max_hits+1)
-                        if len(hits) > max_hits:
-                            truncated = True
-                            del hits[max_hits:]
-                            return {
-                                "pattern": pattern,
-                                "hits": hits,
-                                "n_hits": len(hits),
-                                "truncated": truncated,
-                                "scanned_entries": scanned,
-                                "savepoints_ignored": []
-                                if include_savepoints
-                                else archive.savepoint_members(),
-                            }
-        except zipfile.BadZipFile:
-            continue
+    with MphArchive(path, include_savepoints=include_savepoints) as archive:
+        for entry in archive.member_entries():
+            if entry.endswith("/"):
+                continue
+            try:
+                with archive._zf.open(entry) as fh:
+                    head = fh.read(4096)
+                    if b"\x00" in head:
+                        continue  # binary member
+                    fh.seek(0)
+                    text = io.TextIOWrapper(fh, encoding="utf-8", errors="replace")
+                    scanned.append(entry)
+                    for lineno, line in enumerate(text, 1):
+                        for m in rx.finditer(line):
+                            hits.append(
+                                {
+                                    "entry": entry,
+                                    "line": lineno,
+                                    "match": m.group(0),
+                                    "text": line.strip()[:context_chars],
+                                }
+                            )
+                            # only truncate when there is genuinely one more
+                            # match than --max-hits allows (collect max_hits+1)
+                            if len(hits) > max_hits:
+                                truncated = True
+                                del hits[max_hits:]
+                                return {
+                                    "pattern": pattern,
+                                    "hits": hits,
+                                    "n_hits": len(hits),
+                                    "truncated": truncated,
+                                    "scanned_entries": scanned,
+                                    "savepoints_ignored": []
+                                    if include_savepoints
+                                    else archive.savepoint_members(),
+                                }
+            except zipfile.BadZipFile:
+                continue
     return {
         "pattern": pattern,
         "hits": hits,
