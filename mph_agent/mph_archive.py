@@ -536,19 +536,34 @@ class MphArchive:
 
     # text-bearing simple elements (comsolVersion / baseSystem / savedInVersion)
     # are harvested in a tiny second pass that only reads those members'
-    # top-level scalar children, avoiding a full parse.
+    # top-level scalar children, avoiding a full parse: the three scalars sit
+    # in the document preamble (before ModelParam/ModelNode), so parsing stops
+    # as soon as all three are found and completed elements are dropped from
+    # the root as they are processed, keeping memory flat.
     def _simple_scalars(self) -> dict[str, str]:
         out: dict[str, str] = {}
+        targets = ("comsolVersion", "baseSystem", "savedInVersion")
         name = self._member("dmodel.xml")
         if name is None:
             return out
         with self._zf.open(name) as fh:
-            for event, elem in ET.iterparse(fh, events=("end",)):
-                if elem.tag in ("comsolVersion", "baseSystem", "savedInVersion") and elem.tag not in out:
+            root = None
+            for event, elem in ET.iterparse(fh, events=("start", "end")):
+                if event == "start":
+                    if root is None:
+                        root = elem
+                    continue
+                if elem.tag in targets and elem.tag not in out:
                     out[elem.tag] = (elem.text or "").strip()
-                    elem.clear()
-                elif elem.tag == "Model":
-                    break
+                    if len(out) == len(targets):
+                        break  # preamble fully harvested; nothing else needed
+                # free completed elements as we go (direct children of the
+                # root only; deeper ones are dropped with their parent)
+                if root is not None and elem is not root:
+                    try:
+                        root.remove(elem)
+                    except ValueError:
+                        pass
         return out
 
 
@@ -596,8 +611,11 @@ def search_model(
                                 "text": line.strip()[:context_chars],
                             }
                         )
-                        if len(hits) >= max_hits:
+                        # only truncate when there is genuinely one more
+                        # match than --max-hits allows (collect max_hits+1)
+                        if len(hits) > max_hits:
                             truncated = True
+                            del hits[max_hits:]
                             return {
                                 "pattern": pattern,
                                 "hits": hits,

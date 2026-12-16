@@ -98,6 +98,33 @@ def test_probe_cli_clear_error_without_mph(fixture_path, capsys, monkeypatch):
     assert "MPh" in err
 
 
+def test_probe_subprocess_exit_code_on_failure(tmp_path):
+    """A failed probe must exit 1 via ``python -m mph_agent``.
+
+    Regression: a started JVM (MPh/COMSOL) can overwrite the process exit
+    code during interpreter shutdown, so the entry point flushes and exits
+    via ``os._exit`` with the code ``main()`` returned.  Skipped unless
+    MPh is importable (a live COMSOL session may or may not be available —
+    both paths must still report exit code 1 for an unloadable model).
+    """
+    pytest.importorskip("mph", reason="MPh not installed; live probe test skipped")
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    bogus = tmp_path / "corrupt.mph"
+    bogus.write_bytes(b"this is not a COMSOL archive")
+    proc = subprocess.run(
+        [sys.executable, "-m", "mph_agent", "probe", str(bogus)],
+        cwd=str(repo_root),
+        capture_output=True,
+        timeout=600,  # starting a real COMSOL session can be slow
+    )
+    assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
+    assert b"probe" in proc.stderr
+
+
 def test_build_parser_has_subcommands():
     parser = cli.build_parser()
     # every documented subcommand parses

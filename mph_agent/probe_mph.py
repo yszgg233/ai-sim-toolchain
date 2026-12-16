@@ -406,5 +406,12 @@ def _create_eval_feature(
         # _safe: a failure here must surface as a recorded eval error.
         f.selection().all()
     if t is not None:
-        _safe(lambda: f.set("t", str(t)))
+        # Do NOT swallow a failed time-set: reporting a value "at t" that the
+        # feature never actually evaluated at would be false evidence.  Raise
+        # so the caller records it as a {"error": ..., "feature": tag} entry.
+        res = _safe(lambda: f.set("t", str(t)))
+        if isinstance(res, dict):
+            raise RuntimeError(
+                f"failed to set evaluation time t={t}: {res.get('error', 'unknown error')}"
+            )
     return f

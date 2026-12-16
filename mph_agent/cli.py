@@ -52,7 +52,9 @@ def _emit(text: str, out_path: str | None) -> None:
 def _cmd_inspect(args: argparse.Namespace) -> int:
     summary = inspect_model(args.model, include_savepoints=args.include_savepoints)
     if args.json:
-        _emit(json.dumps(summary, ensure_ascii=False, indent=2), args.out)
+        # console JSON must stay pure ASCII (see README); --out files keep
+        # real UTF-8 text.
+        _emit(json.dumps(summary, ensure_ascii=args.out is None, indent=2), args.out)
     else:
         _emit(render_markdown(summary), args.out)
     return EXIT_OK
@@ -67,7 +69,8 @@ def _cmd_search(args: argparse.Namespace) -> int:
         max_hits=args.max_hits,
     )
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        # pure ASCII on the console (see README); search has no --out option
+        print(json.dumps(result, ensure_ascii=True, indent=2))
         return EXIT_OK
     if not result["hits"]:
         print(f"no matches for {args.pattern!r} in scanned text members")
@@ -97,7 +100,9 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         require_feature_physics=args.physics,
     )
     if args.json:
-        _emit(json.dumps(report, ensure_ascii=False, indent=2), args.out)
+        # console JSON must stay pure ASCII (see README); --out files keep
+        # real UTF-8 text.
+        _emit(json.dumps(report, ensure_ascii=args.out is None, indent=2), args.out)
     else:
         _emit(render_audit_markdown(report), args.out)
     verdict = "PASS" if report["passed"] else "FAIL"

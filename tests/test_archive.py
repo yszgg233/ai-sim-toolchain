@@ -161,6 +161,21 @@ def test_search_in_dmodel(fixture_path):
     assert all(h["entry"] == "dmodel.xml" for h in result["hits"])
 
 
+def test_search_truncation_boundary(fixture_path):
+    # hits == max_hits exactly -> NOT truncated; one below -> truncated
+    full = search_model(fixture_path, "param ", max_hits=200)
+    n = full["n_hits"]
+    assert n > 1 and full["truncated"] is False
+
+    exact = search_model(fixture_path, "param ", max_hits=n)
+    assert exact["n_hits"] == n
+    assert exact["truncated"] is False  # all matches returned
+
+    capped = search_model(fixture_path, "param ", max_hits=n - 1)
+    assert capped["n_hits"] == n - 1
+    assert capped["truncated"] is True  # genuinely more matches exist
+
+
 def test_search_invalid_regex(fixture_path):
     with pytest.raises(MphArchiveError):
         search_model(fixture_path, "(unclosed")
