@@ -171,12 +171,16 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("audit", help="rule-based audit with expectation checks")
     p.add_argument("model")
     p.add_argument("--expect-physics", action="append", default=[], metavar="TAG",
-                   help="require a physics interface with this tag/op (repeatable)")
+                   help="require a physics interface with this tag (exact match) or op "
+                        "(case-insensitive substring match) (repeatable)")
     p.add_argument("--forbid-op", action="append", default=[], metavar="OP",
-                   help="fail if any configured feature/interface matches this op/tag "
+                   help="fail if any configured feature/interface tag or op contains this "
+                        "string (case-insensitive SUBSTRING match — use specific keywords; "
+                        "a short string like one letter matches almost anything) "
                         "(repeatable; savepoint metadata ignored by default)")
     p.add_argument("--require-feature", action="append", default=[], metavar="OP",
-                   help="require a physics/geometry feature with this tag/op (repeatable)")
+                   help="require a physics/geometry feature whose tag or op contains this "
+                        "string (case-insensitive substring match) (repeatable)")
     p.add_argument("--physics", metavar="TAG",
                    help="scope --require-feature to this physics interface tag")
     p.add_argument("--json", action="store_true")

@@ -6,7 +6,11 @@ state*, not a live session).  It is intentionally conservative:
 
 * Expectation checks (``--expect-physics`` / ``--forbid-op`` /
   ``--require-feature``) produce ``pass`` / ``fail`` verdicts with the
-  exact evidence lines that justify them.
+  exact evidence lines that justify them.  Matching is case-insensitive:
+  ``--expect-physics`` compares the tag *exactly* and the op as a
+  *substring*; ``--forbid-op`` / ``--require-feature`` substring-match
+  both tag and op — use specific keywords, because short strings (e.g. a
+  single letter) match almost any model.
 * Everything else (inventory, selection coverage, parameter scan) is
   *informational* and never fails an audit on its own — XML state can
   legitimately differ from runtime state, and "no explicit entity list"
@@ -157,7 +161,7 @@ def _check_expect_physics(summary: dict[str, Any], expected: Sequence[str]) -> l
         for it in interfaces:
             tag = (it.get("tag") or "").lower()
             op = (it.get("op") or "").lower()
-            if w == tag or w in op or tag == w:
+            if w == tag or w in op:
                 evidence.append(
                     f"physics interface tag={it.get('tag')} op={it.get('op')} "
                     f"name={it.get('name')!r} component={it.get('component')}"

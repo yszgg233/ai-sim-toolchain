@@ -24,7 +24,10 @@
 mph-agent inspect model.mph --out report.md
 ```
 
-- `.mph` 是 ZIP 容器；用本工具（或 `unzip -l`）列出成员，**永远以解出的 XML
+- `.mph` 是 ZIP 容器。成员清单可用 `unzip -l model.mph` 查看；Python API
+  可用 `mph_agent.mph_archive.MphArchive(path).entries`（`inspect --json`
+  的 `source.n_entries` 只给成员计数，不列名字）；`search --json` 输出中的
+  `scanned_entries` 列出实际被检索的文本成员。**永远以解出的 XML
   内容为准**，不要以文件名、模型标题（`windowTitle`）、节点显示名（`name=`
   属性）为准。
 - 重点提取：
@@ -50,9 +53,13 @@ mph-agent audit model.mph --expect-physics tds --forbid-op adsorption \
                           --require-feature NoFlux --physics tds
 ```
 
-- `--expect-physics`：必须存在某物理接口（按 tag/op 匹配）；
+- `--expect-physics`：必须存在某物理接口（tag **精确**匹配，op 按不区分大小写的
+  **子串**匹配）；
 - `--forbid-op`：模型树中**不得**出现某 op/tag（用于验证"某机制确实没配"）；
 - `--require-feature`：必须存在某特征；可用 `--physics` 限定接口。
+- **注意匹配语义**：`--forbid-op` / `--require-feature` 对 tag 与 op 做不区分
+  大小写的**子串**匹配（`--expect-physics` 的 tag 部分为精确匹配）。请给足够
+  具体的关键词——过短的词（如单个字母）会命中几乎所有模型，产生无意义的结论。
 - 每条判定都要附**证据行**（匹配到的 tag/op/参数/行内容），禁止只给结论。
 - 退出码：0 = 通过；2 = 有期望校验失败（便于脚本/CI 集成）。
 
@@ -71,7 +78,7 @@ mph-agent probe model.mph --variables c1 c2 --times 0 1 --domains 1 2
 
 ### 第 5 步：独立复查（independent re-check）
 
-- 关键结论（尤其"没有 X"“只有 Y"）至少用**两种独立途径**复核：
+- 关键结论（尤其"没有 X""只有 Y"）至少用**两种独立途径**复核：
   例如 XML 全文检索 + 特征树枚举；或 XML + MPh 运行时求值。
 - 全文检索时记录命中计数为 0 的关键词清单（如某机制的 op 名、参数名前缀），
   并说明检索范围（哪些成员、是否含 savepoint）。

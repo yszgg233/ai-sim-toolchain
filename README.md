@@ -56,7 +56,7 @@ python -m mph_agent --help
 仅用于测试与演示，不含任何真实模型数据）：
 
 ```bash
-python -m pytest -q                                  # 43 项测试全部离线可过
+python -m pytest -q                                  # 45 项测试全部离线可过
 python -m mph_agent inspect tests/fixtures/synthetic_model.mph
 python -m mph_agent search  tests/fixtures/synthetic_model.mph "tag=\"tds\""
 python -m mph_agent audit   tests/fixtures/synthetic_model.mph \
@@ -64,6 +64,13 @@ python -m mph_agent audit   tests/fixtures/synthetic_model.mph \
 echo $?                                              # 0=通过, 2=有期望校验失败
 python examples/example_inspect.py                   # Python API 示例
 ```
+
+> 上面的命令使用 POSIX shell 语法（bash / Git Bash / WSL），包括 `\` 续行和
+> `echo $?` 查看退出码。Windows 下的等价写法：
+>
+> - **PowerShell**：续行用反引号 `` ` ``（放在行尾）；退出码用 `$LASTEXITCODE`
+>   （如 `python -m mph_agent inspect tests/fixtures/synthetic_model.mph; $LASTEXITCODE`）。
+> - **cmd**：续行用 `^`（放在行尾）；退出码用 `echo %ERRORLEVEL%`。
 
 对你自己的模型（离线部分同样不需要 COMSOL）：
 
@@ -160,7 +167,7 @@ who verify before concluding.
   loads the model read-only, discovers components/physics/datasets/meshes
   automatically, and evaluates volumes, variable integrals and extremes at
   given times/domains; temporary evaluation features are removed afterwards.
-- **Tests & fixture:** the test suite (43 tests) runs entirely offline against
+- **Tests & fixture:** the test suite (45 tests) runs entirely offline against
   a small handwritten *synthetic* `.mph` fixture — no real model data.
 - **Docs:** `docs/ai_workflow.md` (evidence-first playbook + pitfalls),
   `docs/validation_checklist.md` (generic validation checklist),

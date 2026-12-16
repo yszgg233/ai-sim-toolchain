@@ -35,8 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--physics", help="restrict feature enumeration to this interface tag")
     ap.add_argument("--component", help="restrict to this component tag (default: all)")
     ap.add_argument("--variables", nargs="*", default=[], help="e.g. c1 c2")
-    ap.add_argument("--domains", nargs="*", default=[], help="domain numbers (default: all)")
-    ap.add_argument("--times", nargs="*", default=[], help="evaluation times, e.g. 0 0.5 1")
+    ap.add_argument("--domains", nargs="*", type=int, default=[],
+                    help="domain numbers (default: all)")
+    ap.add_argument("--times", nargs="*", type=float, default=[],
+                    help="evaluation times, e.g. 0 0.5 1")
     ap.add_argument("--mesh", help="mesh tag (default: discovered)")
     ap.add_argument("--dataset", help="dataset tag (default: first discovered)")
     ap.add_argument("--geom", help="geometry tag (default: first discovered)")
@@ -50,8 +52,8 @@ def main(argv: list[str] | None = None) -> int:
             physics_tag=args.physics,
             component_tag=args.component,
             variables=args.variables,
-            domains=[int(d) for d in args.domains],
-            times=[float(t) for t in args.times],
+            domains=args.domains,
+            times=args.times,
             mesh_tag=args.mesh,
             dataset_tag=args.dataset,
             geom_tag=args.geom,
@@ -59,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     except MphUnavailableError as exc:
         print(f"probe unavailable: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 — same clean-error contract as the CLI
+        print(f"probe failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 
     # ensure_ascii=True: pure-ASCII JSON, immune to console encoding issues.

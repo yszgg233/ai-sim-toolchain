@@ -16,8 +16,10 @@ state).
 
 Generalization note: unlike ad-hoc probe scripts, nothing is hardcoded —
 components, physics tags, datasets, meshes and geometry tags are
-discovered from the loaded model, and domain/variable/time arguments come
-from the caller (or CLI).
+discovered from the loaded model (including the space dimension used for
+geometric selections, with :data:`DEFAULT_GEOM_DIM` as the documented
+fallback), and domain/variable/time arguments come from the caller
+(or CLI).
 """
 
 from __future__ import annotations
@@ -30,6 +32,11 @@ __all__ = [
     "load_mph",
     "probe_model",
 ]
+
+#: Geometric entity level (space dimension) used for ``selection().geom(...)``
+#: when the loaded model does not expose its own.  3 = solid mechanics/CFD/
+#: heat transfer style 3D domains; a 2D or axisymmetric model discovers 2.
+DEFAULT_GEOM_DIM = 3
 
 
 class MphUnavailableError(RuntimeError):
@@ -133,6 +140,26 @@ def _first_working(calls: list):
     return result
 
 
+def _discover_geom_dim(java, comps: list[str]) -> int:
+    """Space dimension (1/2/3) of the loaded model, discovered (not hardcoded).
+
+    Uses the COMSOL Java API ``MeshSequence.getSDim()`` ("gets space
+    dimension of mesh") at model level, then per component.  Falls back to
+    :data:`DEFAULT_GEOM_DIM` when nothing answers (e.g. no mesh sequence
+    available); the probe still works because the fallback is only a
+    default, and callers can override via ``probe_model(geom_dim=...)``.
+    """
+    candidates = [lambda: java.mesh().getSDim()]
+    candidates += [
+        (lambda c=c: java.component(c).mesh().getSDim()) for c in comps
+    ]
+    for call in candidates:
+        res = _safe(call)
+        if isinstance(res, int) and res in (1, 2, 3):
+            return res
+    return DEFAULT_GEOM_DIM
+
+
 def _discover_component_tags(model) -> list[str]:
     """Component tags of the loaded model, discovered (not hardcoded).
 
@@ -162,6 +189,7 @@ def probe_model(
     dataset_tag: str | None = None,
     geom_tag: str | None = None,
     cores: int | None = None,
+    geom_dim: int | None = None,
 ) -> dict[str, Any]:
     """Live read-only probe of a COMSOL model.
 
@@ -171,6 +199,10 @@ def probe_model(
     and min/max evaluations (mass-conservation style checks);
     ``domains`` restricts the evaluation selection (default: whatever the
     probe's numerical features get, i.e. all entities of the geometry).
+    ``geom_dim`` is the geometric entity level (space dimension) used for
+    geometric selections; by default it is discovered from the loaded
+    model (see :func:`_discover_geom_dim`) with
+    :data:`DEFAULT_GEOM_DIM` as fallback.
 
     Returns a JSON-serializable dict with per-section results; individual
     failures are recorded as ``{"error": ...}`` entries instead of
@@ -260,10 +292,13 @@ def probe_model(
 
         # --- materials ------------------------------------------------------
         # Try model-level then component-level discovery; both are wrapped.
+        # NOTE: entries must be direct callables — a doubly-wrapped factory
+        # lambda would be "called" by _safe and return the *inner* lambda
+        # object instead of evaluating the component-level candidate.
         mat_group = _first_working(
             [lambda: java.material()]
             + [
-                (lambda c=c: (lambda: java.component(c).material()))
+                (lambda c=c: java.component(c).material())
                 for c in comps
             ]
         )
@@ -290,7 +325,7 @@ def probe_model(
         mesh_group = _first_working(
             [lambda: java.mesh()]
             + [
-                (lambda c=c: (lambda: java.component(c).mesh()))
+                (lambda c=c: java.component(c).mesh())
                 for c in comps
             ]
         )
@@ -321,13 +356,17 @@ def probe_model(
 
         geoms = _first_working(
             [lambda: java.geom()]
-            + [(lambda c=c: (lambda: java.component(c).geom())) for c in comps]
+            + [(lambda c=c: java.component(c).geom()) for c in comps]
         )
         geom_tags = _tag_list(geoms) if not isinstance(geoms, dict) else geoms
         chosen_geom = geom_tag or (
             geom_tags[0] if isinstance(geom_tags, list) and geom_tags else None
         )
         out["geometry"] = geom_tags
+
+        # --- geometric entity level for selections (discovered) ------------
+        use_geom_dim = geom_dim if geom_dim in (1, 2, 3) else _discover_geom_dim(java, comps)
+        out["geometry_dim"] = use_geom_dim
 
         # --- numeric evaluations (volumes / variable integrals) --------------
         evals: list[dict[str, Any]] = []
@@ -340,7 +379,8 @@ def probe_model(
                         tag = f"agentprobe_{op}_{var}_{t}".replace(".", "p").replace("-", "m")
                         setup = _safe(
                             lambda tg=tag, o=op, v=var, tt=t: _create_eval_feature(
-                                num, tg, o, v, chosen_dataset, chosen_geom, sel_domains, tt
+                                num, tg, o, v, chosen_dataset, chosen_geom,
+                                sel_domains, tt, use_geom_dim
                             )
                         )
                         if isinstance(setup, dict):
@@ -383,15 +423,20 @@ def probe_model(
 
 def _create_eval_feature(
     num, tag: str, op: str, expr: str, dataset: str, geom: str | None,
-    domains: list[int] | None, t: float | None,
+    domains: list[int] | None, t: float | None, geom_dim: int = DEFAULT_GEOM_DIM,
 ):
-    """Create a temporary IntVolume/MinVolume/MaxVolume numerical feature."""
+    """Create a temporary IntVolume/MinVolume/MaxVolume numerical feature.
+
+    ``geom_dim`` is the geometric entity level (space dimension) for the
+    geometry selection — discovered from the model by the caller (see
+    :func:`_discover_geom_dim`); it defaults to :data:`DEFAULT_GEOM_DIM`.
+    """
     _safe(lambda: num.remove(tag))
     f = num.create(tag, op)
     f.set("expr", expr)
     f.set("data", dataset)
     if geom:
-        f.selection().geom(geom, 3)
+        f.selection().geom(geom, geom_dim)
     if domains:
         try:
             import jpype  # type: ignore
